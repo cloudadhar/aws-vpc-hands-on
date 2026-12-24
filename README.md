@@ -1,14 +1,48 @@
-# aws-vpc-hands-on - Design a Real-World VPC & Deploy an Application on EC2
+# aws-vpc-hands-on - Cloud Architecture and a Real-World VPC
 
-AWS Hands-On Builders Workshop - AWS Student Builder Group x CloudAdhar<br>
+CloudAdhar<br>
 
-Build a two-AZ VPC with public and private subnets, an Internet Gateway and a NAT Gateway, deploy a web application on EC2 in the public subnet, and prove that the server in the private subnet cannot be reached from the internet.
+Learn the AWS 6 pillars, learn how to think before you draw an architecture, then build a VPC with public and private subnets, an Internet Gateway, route tables and a NAT Gateway. At the end you prove that a private server can go out to the internet, but nobody can come in.
 
+## Read First
+
+| File | Topic |
+|---|---|
+| [01-aws-6-pillars.md](./01-aws-6-pillars.md) | AWS Well-Architected 6 pillars, with VPC examples |
+| [02-design-any-architecture.md](./02-design-any-architecture.md) | Questions to ask before you design anything |
+| [03-vpc-cidr-subnets-routing.md](./03-vpc-cidr-subnets-routing.md) | VPC, CIDR, subnets and route tables |
+| [04-nat-and-security.md](./04-nat-and-security.md) | NAT Gateway, Security Groups and NACLs |
+| [05-architecture-exercise.md](./05-architecture-exercise.md) | Draw your own architecture |
+| [06-cleanup.md](./06-cleanup.md) | Delete everything so you are not billed |
+
+## What You Will Build
+
+```mermaid
+flowchart LR
+    net((Internet))
+    subgraph vpc["aws-vpc-hands-on 10.0.0.0/16"]
+        igw[Internet Gateway]
+        subgraph pub["public-subnet-a 10.0.1.0/24"]
+            ps[public-server]
+            nat[NAT Gateway]
+        end
+        subgraph pri["private-subnet-a 10.0.11.0/24"]
+            pv[private-server]
+        end
+    end
+    net <--> igw
+    igw <--> ps
+    pv -- outbound only --> nat
+    nat --> igw
+```
+
+The second Availability Zone has the same two subnets, ready for high availability.
 
 ## Before You Start
 
-- AWS account (Free Tier is fine)
+- AWS account
 - Region: **Asia Pacific (Mumbai) `ap-south-1`** (top-right corner of the console)
+- Create a budget first: **Billing -> Budgets -> Zero spend budget**
 - No SSH keys or software needed - only a browser
 
 ## IP Plan
@@ -23,36 +57,21 @@ Build a two-AZ VPC with public and private subnets, an Internet Gateway and a NA
 
 A `/24` subnet has 256 addresses; AWS reserves 5, so 251 are usable.
 
-## Key Concepts
-
-| Concept | Meaning |
-|---|---|
-| VPC | Your private network in one AWS Region |
-| Subnet | A part of the VPC that lives in one Availability Zone |
-| Internet Gateway (IGW) | Two-way door between the VPC and the internet |
-| NAT Gateway | One-way door out: private subnets can reach the internet, the internet cannot reach them |
-| Route table | Rules that decide where traffic goes |
-| Public subnet | Its route table has `0.0.0.0/0 -> IGW` |
-| Private subnet | No route to the IGW (outbound goes via NAT) |
-| Security Group | Stateful firewall on the instance (allow rules only) |
-
-> A subnet is public **only** because its route table points to the Internet Gateway - not because of its name.
-
 ## All Steps at a Glance
 
-| Step | What you create |
+| Step | What you do |
 |---:|---|
-| 1 | VPC |
-| 2 | Subnets (2 public, 2 private) |
-| 3 | Enable auto-assign public IP on public subnets |
-| 4 | Internet Gateway (create + attach) |
-| 5 | NAT Gateway (in a public subnet) |
-| 6 | Route tables (public -> IGW, private -> NAT) + subnet associations |
-| 7 | Security groups |
-| 8 | EC2 in the private subnet |
-| 9 | EC2 in the public subnet |
-| 10 | Test public vs private |
-| 11 | Break it and fix it |
+| 1 | Create the VPC |
+| 2 | Create the subnets (2 public, 2 private) |
+| 3 | Enable auto-assign public IP on the public subnets |
+| 4 | Create and attach the Internet Gateway |
+| 5 | Create the route tables and associate the subnets |
+| 6 | Create the security groups |
+| 7 | Launch two test servers |
+| 8 | Create the EC2 Instance Connect Endpoint |
+| 9 | Test without NAT |
+| 10 | Create the NAT Gateway and add the route |
+| 11 | Test again |
 | 12 | Cleanup |
 
 ---
@@ -95,18 +114,7 @@ Do **not** do this for the private subnets.
 2. Name tag: `aws-vpc-hands-on-igw` -> **Create**
 3. **Actions -> Attach to VPC** -> `aws-vpc-hands-on` -> **Attach internet gateway**
 
-## Step 5 - Create the NAT Gateway
-
-> NAT Gateway is **not free** (charged per hour + per GB, plus its Elastic IP). Delete it at the end (Step 12).
-
-1. **NAT gateways** -> **Create NAT gateway**
-2. Name: `aws-vpc-hands-on-nat`
-3. Subnet: **`public-subnet-a`** (a NAT Gateway must be in a public subnet)
-4. Connectivity type: **Public**
-5. Click **Allocate Elastic IP**
-6. **Create NAT gateway** -> wait until the state is **Available** (1-2 minutes)
-
-## Step 6 - Create Route Tables and Associate Subnets
+## Step 5 - Create Route Tables and Associate Subnets
 
 ### Public route table
 
@@ -119,212 +127,115 @@ Do **not** do this for the private subnets.
 
 1. **Route tables** -> **Create route table**
 2. Name: `private-rt` - VPC: `aws-vpc-hands-on` -> **Create**
-3. **Routes** tab -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **NAT Gateway** -> `aws-vpc-hands-on-nat` -> **Save**
+3. Do not add any route yet. Only the `local` route should be there.
 4. **Subnet associations** tab -> **Edit subnet associations** -> tick `private-subnet-a` and `private-subnet-b` -> **Save**
+
+Check: open `aws-vpc-hands-on` -> **Resource map** tab.
+
+> A subnet is public **only** because its route table points to the Internet Gateway - not because of its name.
+
+## Step 6 - Create the Security Groups
+
+**Security groups** -> **Create security group**, VPC: `aws-vpc-hands-on`. Create them in this order:
+
+| Name | Inbound rule | Outbound rule |
+|---|---|---|
+| `endpoint-sg` | None | SSH (22) to `10.0.0.0/16` (remove the default rule) |
+| `server-sg` | SSH (22) from `endpoint-sg` | Leave the default (all traffic) |
+
+SSH is never open to the internet. Only the endpoint from Step 8 can connect to the servers.
+
+## Step 7 - Launch Two Test Servers
+
+These servers are only for testing the network. Nothing is installed on them.
+
+**EC2** -> **Launch instances**, two times:
+
+| Setting | First server | Second server |
+|---|---|---|
+| Name | `public-server` | `private-server` |
+| AMI | Amazon Linux 2023 | Amazon Linux 2023 |
+| Instance type | `t3.micro` | `t3.micro` |
+| Key pair | Proceed without a key pair | Proceed without a key pair |
+| Network settings -> **Edit** -> VPC | `aws-vpc-hands-on` | `aws-vpc-hands-on` |
+| Subnet | `public-subnet-a` | `private-subnet-a` |
+| Auto-assign public IP | **Enable** | **Disable** |
+| Existing security group | `server-sg` | `server-sg` |
+
+Wait until both are **Running**. `private-server` has no public IPv4 address.
+
+## Step 8 - Create the EC2 Instance Connect Endpoint
+
+This lets you open a terminal on a server that has no public IP, from the browser.
+
+1. **VPC** -> **Endpoints** -> **Create endpoint**
+2. Name tag: `aws-vpc-hands-on-eice`
+3. Type: **EC2 Instance Connect Endpoint**
+4. VPC: `aws-vpc-hands-on` - Security group: `endpoint-sg` - Subnet: `private-subnet-a`
+5. **Create endpoint** -> wait until the state is **Available** (a few minutes)
+
+To connect: select the server -> **Connect** -> **EC2 Instance Connect** -> **Connect using a private IP** (EC2 Instance Connect Endpoint) -> pick the endpoint -> **Connect**.
+
+## Step 9 - Test Without NAT
+
+Connect to each server and run:
+
+```bash
+curl -m 5 https://checkip.amazonaws.com
+```
+
+| Server | Result | Why |
+|---|---|---|
+| `public-server` | Prints its own public IP | `public-rt` has `0.0.0.0/0 -> IGW` |
+| `private-server` | Times out | `private-rt` has only the `local` route |
+
+## Step 10 - Create the NAT Gateway and Add the Route
+
+> NAT Gateway is **not free** (charged per hour + per GB, plus its public IP). Delete it at the end (Step 12).
+
+1. **NAT gateways** -> **Create NAT gateway**
+2. Name: `aws-vpc-hands-on-nat`
+3. If you see **Availability mode**, choose **Zonal**
+4. Subnet: **`public-subnet-a`** (not the private one)
+5. Connectivity type: **Public** -> **Allocate Elastic IP**
+6. **Create NAT gateway** -> wait until the state is **Available**
+7. **Route tables** -> `private-rt` -> **Routes** -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **NAT Gateway** -> `aws-vpc-hands-on-nat` -> **Save**
 
 | Route table | Routes | Subnets |
 |---|---|---|
 | `public-rt` | `10.0.0.0/16 -> local`, `0.0.0.0/0 -> IGW` | public-subnet-a, public-subnet-b |
 | `private-rt` | `10.0.0.0/16 -> local`, `0.0.0.0/0 -> NAT Gateway` | private-subnet-a, private-subnet-b |
 
-Check: open `aws-vpc-hands-on` -> **Resource map** tab.
+## Step 11 - Test Again
 
-
-Leave outbound rules as default. `app-sg` trusts `web-sg`, not an IP address - only the web server can reach the app server.
-
-## Step 7 - Launch EC2 in the Public Subnet
-
-Same as Step 8, with these changes:
-
-| Setting | Value |
-|---|---|
-| Name | `web-server-public` |
-| Subnet | `public-subnet-a` |
-| Auto-assign public IP | **Enable** |
-| Security Group | `web-sg` |
-| User data | the same script |
-
-<details>
-<summary><b>User data script (click to expand)</b> - same script for both instances, also in <a href="./scripts/user-data-demo.sh">scripts/user-data-demo.sh</a></summary>
+Run the same command on `private-server`:
 
 ```bash
-#!/bin/bash
-# =============================================================================
-# aws-vpc-hands-on - Demo web application (EC2 User Data, Amazon Linux 2023)
-#
-# Use the SAME script on both instances. It detects where it runs:
-#   PUBLIC subnet  -> installs nginx, serves the page on port 80
-#   PRIVATE subnet -> no internet, installs nothing, serves the page on
-#                     port 8080 with the python3 built into Amazon Linux
-#
-# Demo:
-#   http://<web-public-ip>                   -> works  (public subnet)
-#   http://<app-private-ip>:8080             -> blocked from your laptop
-#   http://<web-public-ip>/probe/<app-private-ip>/
-#                                            -> works  (via web server, local route)
-#
-# Security groups: web-sg TCP 80 from 0.0.0.0/0 | app-sg TCP 8080 from web-sg
-# =============================================================================
-
-WEB_DIR=/var/www/aws-vpc-hands-on
-mkdir -p $WEB_DIR
-
-# ---- Instance metadata (IMDSv2) ----------------------------------------------
-TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
-md() { curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" "http://169.254.169.254/latest/meta-data/$1" || echo "none"; }
-
-INSTANCE_ID=$(md instance-id)
-AZ=$(md placement/availability-zone)
-PRIVATE_IP=$(md local-ipv4)
-PUBLIC_IP=$(md public-ipv4)
-MAC=$(md mac)
-SUBNET_CIDR=$(md network/interfaces/macs/$MAC/subnet-ipv4-cidr-block)
-
-# ---- Public or private? (public IP + internet access = public subnet) --------
-EGRESS=false
-for i in 1 2 3; do
-  if curl -s -m 5 -o /dev/null https://aws.amazon.com; then EGRESS=true; break; fi
-  sleep 3
-done
-
-if [ "$PUBLIC_IP" != "none" ] && [ "$EGRESS" = "true" ]; then
-  SUBNET_TYPE="PUBLIC"
-else
-  SUBNET_TYPE="PRIVATE"
-fi
-
-if [ "$EGRESS" = "true" ]; then INTERNET="Allowed"; else INTERNET="Blocked"; fi
-
-# ---- Web page -----------------------------------------------------------------
-cat > $WEB_DIR/index.html <<EOF
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>aws-vpc-hands-on Demo</title>
-<style>
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #232F3E; color: #FFFFFF; font-family: "Amazon Ember", Arial, Helvetica, sans-serif; text-align: center; }
-  h1 { font-size: 48px; margin: 0 0 12px; }
-  h1 span { color: #FF9900; }
-  p { font-size: 22px; margin: 0 0 32px; color: #D5DBDB; }
-  .subnet { display: inline-block; background: #FF9900; color: #232F3E; font-weight: bold;
-            font-size: 20px; padding: 12px 28px; border-radius: 6px; margin-bottom: 32px; }
-  .info { font-size: 16px; color: #AAB7B8; line-height: 1.8; }
-</style>
-</head>
-<body>
-  <div>
-    <h1><span>aws-vpc-hands-on</span> Demo</h1>
-    <p>Web application running from</p>
-    <div class="subnet">$SUBNET_TYPE SUBNET &nbsp;$SUBNET_CIDR</div>
-    <div class="info">
-      Instance: $INSTANCE_ID<br>
-      Availability Zone: $AZ<br>
-      Private IP: $PRIVATE_IP &nbsp;|&nbsp; Public IP: $PUBLIC_IP<br>
-      Outbound internet: $INTERNET
-    </div>
-  </div>
-</body>
-</html>
-EOF
-
-# ---- Start the web server ---------------------------------------------------------
-if [ "$SUBNET_TYPE" = "PUBLIC" ]; then
-  dnf install -y nginx
-  cp $WEB_DIR/index.html /usr/share/nginx/html/index.html
-  # /probe/10.0.x.x/ -> private server :8080 (only 10.0.0.0/16, no open proxy)
-  cat > /etc/nginx/default.d/probe.conf <<'NGINX'
-location ~ "^/probe/(10\.0\.[0-9]{1,3}\.[0-9]{1,3})/(.*)$" {
-    proxy_pass http://$1:8080/$2;
-    proxy_connect_timeout 4s;
-    proxy_read_timeout 6s;
-}
-NGINX
-  systemctl enable --now nginx
-else
-  cat > /etc/systemd/system/aws-vpc-hands-on.service <<EOF
-[Unit]
-Description=aws-vpc-hands-on Demo (port 8080)
-After=network-online.target
-
-[Service]
-ExecStart=/usr/bin/python3 -m http.server 8080 --directory $WEB_DIR
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  systemctl daemon-reload
-  systemctl enable --now aws-vpc-hands-on
-fi
+curl -m 5 https://checkip.amazonaws.com
 ```
 
-</details>
+Now it prints an IP address. Compare it with the Elastic IP of the NAT Gateway - they are the same. The internet sees the NAT Gateway, never the private server.
 
+The private server can go out, but it still has no public IP, so nobody on the internet can start a connection to it.
 
-**Launch instance** -> wait 1-2 minutes after **Running** -> copy its **Public IPv4 address**.
+## Step 12 - Cleanup
 
-## Step 8 - Launch EC2 in the Private Subnet
-
-**EC2** -> **Launch instances**
-
-| Setting | Value |
-|---|---|
-| Name | `app-server-private` |
-| AMI | Amazon Linux 2023 |
-| Instance type | `t2.micro` or `t3.micro` (Free Tier eligible) |
-| Key pair | Proceed without a key pair |
-| Network settings -> **Edit** -> VPC | `aws-vpc-hands-on` |
-| Subnet | `private-subnet-a` |
-| Auto-assign public IP | **Disable** |
-| Firewall | Select existing security group -> `app-sg` |
-| Advanced details -> User data | paste the script below |
-
-**Launch instance** -> note its **Private IPv4 address**.
-
-## Step 9 - Test: Public vs Private
-
-| Test | Open in your browser | Result |
-|---|---|---|
-| 1 | `http://<web-public-ip>` | Works - page shows **PUBLIC SUBNET** |
-| 2 | `http://<app-private-ip>:8080` | Blocked - no public IP, no route from the internet |
-| 3 | `http://<web-public-ip>/probe/<app-private-ip>/` | Works - page shows **PRIVATE SUBNET**, reached through the web server |
-
-> Use `http://`, not `https://`.
-
-On the private page, **Outbound internet: Allowed** - that is the NAT Gateway. The private server can reach out, but the internet still cannot reach in (test 2).
-
-
-## Step 10 - Cleanup
-
-Delete in this order:
-
-1. **EC2** -> terminate `web-server-public` and `app-server-private` -> wait for **Terminated**
-2. **NAT gateways** -> select `aws-vpc-hands-on-nat` -> **Actions -> Delete** -> wait for **Deleted**
-3. **Elastic IPs** -> select the NAT's Elastic IP -> **Actions -> Release**
-4. **Your VPCs** -> select `aws-vpc-hands-on` -> **Actions -> Delete VPC** (removes subnets, route tables, IGW and security groups)
-5. Check that **Instances**, **NAT gateways** and **Elastic IPs** are empty
-
-Optional: **Billing -> Budgets -> Zero spend budget** for future practice.
+Follow [06-cleanup.md](./06-cleanup.md). Do it the same day.
 
 ## Troubleshooting
 
 | Problem | Check |
 |---|---|
-| Page does not load | `http://` not `https://`, `web-sg` port 80, subnet uses `public-rt` |
-| No public IP | Auto-assign public IP was disabled at launch |
-| Default nginx page | User data missing - check `/var/log/cloud-init-output.log` |
-| Test 3 fails | Correct private IP? `app-sg` allows 8080 from `web-sg`? |
-| Outbound internet: Blocked on private page | NAT not **Available** yet, or `private-rt` missing `0.0.0.0/0 -> NAT` when the instance launched |
+| `public-server` cannot reach the internet | Public IP assigned? Subnet associated with `public-rt`? IGW attached? |
+| Cannot connect to a server | Endpoint **Available**? `server-sg` allows 22 from `endpoint-sg`? `endpoint-sg` allows 22 outbound to `10.0.0.0/16`? |
+| `private-server` still times out after NAT | NAT **Available**? NAT in the public subnet? Route added in `private-rt`? |
 | Resources missing | Wrong Region - switch to Mumbai `ap-south-1` |
 
 ## Learn More
 
+- [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/)
 - [What is Amazon VPC?](https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html)
 - [NAT gateways](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html)
-- [EC2 user data](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html)
 
 <div align="center">
 

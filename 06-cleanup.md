@@ -1,27 +1,17 @@
-# aws-vpc-hands-on Cleanup
+# Cleanup
 
-Cleanup order matters because resources have dependencies and time-based charges.
+The order matters, because some resources depend on others and some are billed by the hour.
 
-## Delete First
+1. **EC2** -> terminate `public-server` and `private-server` -> wait for **Terminated**
+2. **NAT gateways** -> `aws-vpc-hands-on-nat` -> **Actions -> Delete** -> wait for **Deleted**
+3. **Elastic IPs** -> select the Elastic IP of the NAT Gateway -> **Actions -> Release**
+4. **Endpoints** -> `aws-vpc-hands-on-eice` -> **Actions -> Delete VPC endpoints** -> wait until it is gone
+5. **Your VPCs** -> `aws-vpc-hands-on` -> **Actions -> Delete VPC** (also removes subnets, route tables, Internet Gateway and security groups)
 
-1. Optional EC2 Instance Connect Endpoint (stretch task)
-2. NAT Gateway, if created; wait until it is deleted
-3. NAT Gateway Elastic IP after deletion completes
+## Check
 
-## Remove Remaining Workshop Resources
+- **Instances**, **NAT gateways**, **Elastic IPs** and **Endpoints** are empty in `ap-south-1`
+- No lab resources in another Region
+- A Zero spend budget is active for future practice
 
-- Terminate `web-server-public` and `app-server-private`; wait until both are terminated.
-- Delete `aws-vpc-hands-on`. Deleting the VPC also removes its subnets, route tables, Internet Gateway attachment, and Security Groups.
-- Delete any key pairs or Security Groups created by mistake outside the workshop VPC.
-
-## Verification
-
-- No workshop EC2 instance is running or stopped in `ap-south-1`.
-- No NAT Gateway remains in a billable state.
-- No allocated Elastic IP remains.
-- No EC2 Instance Connect Endpoint remains.
-- No workshop VPC remains.
-- No workshop resources remain in another Region.
-- A Zero spend budget is active for future practice.
-
-Verify resource names and IDs before deletion. Never delete the default VPC or resources you did not create in this workshop.
+Never delete the default VPC or anything you did not create in this lab.
