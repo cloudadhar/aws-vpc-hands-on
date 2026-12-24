@@ -7,10 +7,10 @@ Create the two-AZ network foundation that Part 2 will use to host a public web t
 ## Use
 
 - Region `ap-south-1`
-- Amazon VPC `10.0.0.0/16` named `cloud-pioneers-vpc` with DNS hostnames enabled
+- Amazon VPC `10.0.0.0/16` named `aws-vpc-hands-on` with DNS hostnames enabled
 - Two Availability Zones
 - Two public and two private `/24` subnets from the workshop IP plan
-- Internet Gateway `cloud-pioneers-igw`
+- Internet Gateway `aws-vpc-hands-on-igw`
 - Main, `public-rt`, and `private-rt` route tables
 - VPC Resource Map
 
@@ -20,7 +20,7 @@ Create the two-AZ network foundation that Part 2 will use to host a public web t
 2. Create the four subnets in the correct Availability Zones.
 3. Enable auto-assign public IPv4 on the two public subnets only.
 4. Create and attach the Internet Gateway.
-5. Create `public-rt` with `0.0.0.0/0 -> cloud-pioneers-igw` and associate both public subnets.
+5. Create `public-rt` with `0.0.0.0/0 -> aws-vpc-hands-on-igw` and associate both public subnets.
 6. Create `private-rt` with the local route only and associate both private subnets.
 7. Open the VPC Resource Map and verify the wiring.
 

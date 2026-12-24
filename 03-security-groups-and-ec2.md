@@ -44,7 +44,7 @@ rule changes.
 | AMI | Amazon Linux 2023 | Current AWS-maintained Linux; `dnf`, `python3`, and `curl` included |
 | Instance type | `t2.micro` or `t3.micro` | Whichever the console marks Free Tier eligible |
 | Key pair | None | EC2 Instance Connect pushes a short-lived key |
-| Network | `cloud-pioneers-vpc`, explicit subnet | Never the default VPC |
+| Network | `aws-vpc-hands-on`, explicit subnet | Never the default VPC |
 | Public IPv4 | Web: enabled. App: disabled | Only the front door is public |
 | Metadata | IMDSv2 | Token-based metadata access; the AL2023 default |
 

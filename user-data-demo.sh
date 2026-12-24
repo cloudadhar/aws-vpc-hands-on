@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# Cloud Pioneers - VPC Demo web application (EC2 User Data, Amazon Linux 2023)
+# aws-vpc-hands-on - Demo web application (EC2 User Data, Amazon Linux 2023)
 #
 # Use the SAME script on both instances. It detects where it runs:
 #   PUBLIC subnet  -> installs nginx, serves the page on port 80
@@ -16,7 +16,7 @@
 # Security groups: web-sg TCP 80 from 0.0.0.0/0 | app-sg TCP 8080 from web-sg
 # =============================================================================
 
-WEB_DIR=/var/www/cloud-pioneers
+WEB_DIR=/var/www/aws-vpc-hands-on
 mkdir -p $WEB_DIR
 
 # ---- Instance metadata (IMDSv2) ----------------------------------------------
@@ -50,7 +50,7 @@ cat > $WEB_DIR/index.html <<EOF
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cloud Pioneers VPC Demo</title>
+<title>aws-vpc-hands-on Demo</title>
 <style>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
          background: #232F3E; color: #FFFFFF; font-family: "Amazon Ember", Arial, Helvetica, sans-serif; text-align: center; }
@@ -64,7 +64,7 @@ cat > $WEB_DIR/index.html <<EOF
 </head>
 <body>
   <div>
-    <h1><span>Cloud Pioneers</span> VPC Demo</h1>
+    <h1><span>aws-vpc-hands-on</span> Demo</h1>
     <p>Web application running from</p>
     <div class="subnet">$SUBNET_TYPE SUBNET &nbsp;$SUBNET_CIDR</div>
     <div class="info">
@@ -91,9 +91,9 @@ location ~ "^/probe/(10\.0\.[0-9]{1,3}\.[0-9]{1,3})/(.*)$" {
 NGINX
   systemctl enable --now nginx
 else
-  cat > /etc/systemd/system/cloud-pioneers.service <<EOF
+  cat > /etc/systemd/system/aws-vpc-hands-on.service <<EOF
 [Unit]
-Description=Cloud Pioneers VPC Demo (port 8080)
+Description=aws-vpc-hands-on Demo (port 8080)
 After=network-online.target
 
 [Service]
@@ -104,5 +104,5 @@ Restart=always
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable --now cloud-pioneers
+  systemctl enable --now aws-vpc-hands-on
 fi

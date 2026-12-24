@@ -92,15 +92,15 @@ Do **not** do this for the private subnets.
 ## Step 4 - Create and Attach the Internet Gateway
 
 1. **Internet gateways** -> **Create internet gateway**
-2. Name tag: `caws-vpc-hands-on-igw` -> **Create**
-3. **Actions -> Attach to VPC** -> `cloud-pioneers-vpc` -> **Attach internet gateway**
+2. Name tag: `aws-vpc-hands-on-igw` -> **Create**
+3. **Actions -> Attach to VPC** -> `aws-vpc-hands-on` -> **Attach internet gateway**
 
 ## Step 5 - Create the NAT Gateway
 
 > NAT Gateway is **not free** (charged per hour + per GB, plus its Elastic IP). Delete it at the end (Step 12).
 
 1. **NAT gateways** -> **Create NAT gateway**
-2. Name: `caws-vpc-hands-on-nat`
+2. Name: `aws-vpc-hands-on-nat`
 3. Subnet: **`public-subnet-a`** (a NAT Gateway must be in a public subnet)
 4. Connectivity type: **Public**
 5. Click **Allocate Elastic IP**
@@ -111,7 +111,7 @@ Do **not** do this for the private subnets.
 ### Public route table
 
 1. **Route tables** -> **Create route table**
-2. Name: `public-rt` - VPC: `aws-vpc-hands-on-vpc` -> **Create**
+2. Name: `public-rt` - VPC: `aws-vpc-hands-on` -> **Create**
 3. **Routes** tab -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **Internet Gateway** -> `aws-vpc-hands-on-igw` -> **Save**
 4. **Subnet associations** tab -> **Edit subnet associations** -> tick `public-subnet-a` and `public-subnet-b` -> **Save**
 
@@ -127,7 +127,7 @@ Do **not** do this for the private subnets.
 | `public-rt` | `10.0.0.0/16 -> local`, `0.0.0.0/0 -> IGW` | public-subnet-a, public-subnet-b |
 | `private-rt` | `10.0.0.0/16 -> local`, `0.0.0.0/0 -> NAT Gateway` | private-subnet-a, private-subnet-b |
 
-Check: open `cloud-pioneers-vpc` -> **Resource map** tab.
+Check: open `aws-vpc-hands-on` -> **Resource map** tab.
 
 
 Leave outbound rules as default. `app-sg` trusts `web-sg`, not an IP address - only the web server can reach the app server.
@@ -150,7 +150,7 @@ Same as Step 8, with these changes:
 ```bash
 #!/bin/bash
 # =============================================================================
-# Cloud Pioneers - VPC Demo web application (EC2 User Data, Amazon Linux 2023)
+# aws-vpc-hands-on - Demo web application (EC2 User Data, Amazon Linux 2023)
 #
 # Use the SAME script on both instances. It detects where it runs:
 #   PUBLIC subnet  -> installs nginx, serves the page on port 80
@@ -166,7 +166,7 @@ Same as Step 8, with these changes:
 # Security groups: web-sg TCP 80 from 0.0.0.0/0 | app-sg TCP 8080 from web-sg
 # =============================================================================
 
-WEB_DIR=/var/www/cloud-pioneers
+WEB_DIR=/var/www/aws-vpc-hands-on
 mkdir -p $WEB_DIR
 
 # ---- Instance metadata (IMDSv2) ----------------------------------------------
@@ -202,7 +202,7 @@ cat > $WEB_DIR/index.html <<EOF
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cloud Pioneers VPC Demo</title>
+<title>aws-vpc-hands-on Demo</title>
 <style>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
          background: #232F3E; color: #FFFFFF; font-family: "Amazon Ember", Arial, Helvetica, sans-serif; text-align: center; }
@@ -216,7 +216,7 @@ cat > $WEB_DIR/index.html <<EOF
 </head>
 <body>
   <div>
-    <h1><span>Cloud Pioneers</span> VPC Demo</h1>
+    <h1><span>aws-vpc-hands-on</span> Demo</h1>
     <p>Web application running from</p>
     <div class="subnet">$SUBNET_TYPE SUBNET &nbsp;$SUBNET_CIDR</div>
     <div class="info">
@@ -244,9 +244,9 @@ location ~ "^/probe/(10\.0\.[0-9]{1,3}\.[0-9]{1,3})/(.*)$" {
 NGINX
   systemctl enable --now nginx
 else
-  cat > /etc/systemd/system/cloud-pioneers.service <<EOF
+  cat > /etc/systemd/system/aws-vpc-hands-on.service <<EOF
 [Unit]
-Description=Cloud Pioneers VPC Demo (port 8080)
+Description=aws-vpc-hands-on Demo (port 8080)
 After=network-online.target
 
 [Service]
@@ -257,7 +257,7 @@ Restart=always
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable --now cloud-pioneers
+  systemctl enable --now aws-vpc-hands-on
 fi
 ```
 
@@ -276,7 +276,7 @@ fi
 | AMI | Amazon Linux 2023 |
 | Instance type | `t2.micro` or `t3.micro` (Free Tier eligible) |
 | Key pair | Proceed without a key pair |
-| Network settings -> **Edit** -> VPC | `cloud-pioneers-vpc` |
+| Network settings -> **Edit** -> VPC | `aws-vpc-hands-on` |
 | Subnet | `private-subnet-a` |
 | Auto-assign public IP | **Disable** |
 | Firewall | Select existing security group -> `app-sg` |
@@ -302,9 +302,9 @@ On the private page, **Outbound internet: Allowed** - that is the NAT Gateway. T
 Delete in this order:
 
 1. **EC2** -> terminate `web-server-public` and `app-server-private` -> wait for **Terminated**
-2. **NAT gateways** -> select `cloud-pioneers-nat` -> **Actions -> Delete** -> wait for **Deleted**
+2. **NAT gateways** -> select `aws-vpc-hands-on-nat` -> **Actions -> Delete** -> wait for **Deleted**
 3. **Elastic IPs** -> select the NAT's Elastic IP -> **Actions -> Release**
-4. **Your VPCs** -> select `cloud-pioneers-vpc` -> **Actions -> Delete VPC** (removes subnets, route tables, IGW and security groups)
+4. **Your VPCs** -> select `aws-vpc-hands-on` -> **Actions -> Delete VPC** (removes subnets, route tables, IGW and security groups)
 5. Check that **Instances**, **NAT gateways** and **Elastic IPs** are empty
 
 Optional: **Billing -> Budgets -> Zero spend budget** for future practice.

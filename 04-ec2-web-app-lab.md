@@ -6,7 +6,7 @@ Deploy a web application on EC2 in the public subnet, deploy an application serv
 
 ## Use
 
-- `cloud-pioneers-vpc` from Part 1
+- `aws-vpc-hands-on` from Part 1
 - Security Groups `web-sg` and `app-sg`
 - EC2 `web-server-public` in `public-subnet-a` and `app-server-private` in `private-subnet-a`
 - One user data for both: [`scripts/user-data-demo.sh`](./scripts/user-data-demo.sh)
@@ -41,7 +41,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## Constraints
 
-- Launch both instances in `cloud-pioneers-vpc`, never the default VPC.
+- Launch both instances in `aws-vpc-hands-on`, never the default VPC.
 - The app server must have no public IPv4.
 - Do not create key pairs and do not allow SSH from `0.0.0.0/0`.
 - `app-sg` must reference `web-sg`; do not use IP-based rules for the app tier.

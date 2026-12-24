@@ -1,4 +1,4 @@
-# Cloud Pioneers Architecture Exercise
+# aws-vpc-hands-on Architecture Exercise
 
 Create an editable diagram showing the learner build and label the production extensions separately.
 
@@ -6,7 +6,7 @@ Create an editable diagram showing the learner build and label the production ex
 ## Required Boundaries and Components
 
 - AWS Region `ap-south-1` and two Availability Zone boundaries
-- `cloud-pioneers-vpc` `10.0.0.0/16` with its four `/24` subnets
+- `aws-vpc-hands-on` `10.0.0.0/16` with its four `/24` subnets
 - Internet Gateway
 - `public-rt` and `private-rt` with their routes and associations
 - `web-server-public` in `public-subnet-a` with `web-sg`

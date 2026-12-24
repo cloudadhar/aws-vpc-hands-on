@@ -1,4 +1,4 @@
-# Cloud Pioneers Cleanup
+# aws-vpc-hands-on Cleanup
 
 Cleanup order matters because resources have dependencies and time-based charges.
 
@@ -11,7 +11,7 @@ Cleanup order matters because resources have dependencies and time-based charges
 ## Remove Remaining Workshop Resources
 
 - Terminate `web-server-public` and `app-server-private`; wait until both are terminated.
-- Delete `cloud-pioneers-vpc`. Deleting the VPC also removes its subnets, route tables, Internet Gateway attachment, and Security Groups.
+- Delete `aws-vpc-hands-on`. Deleting the VPC also removes its subnets, route tables, Internet Gateway attachment, and Security Groups.
 - Delete any key pairs or Security Groups created by mistake outside the workshop VPC.
 
 ## Verification
