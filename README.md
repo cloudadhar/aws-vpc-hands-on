@@ -1,4 +1,4 @@
-# Cloud Pioneers - Design a Real-World VPC & Deploy an Application on EC2
+# aws-vpc-hands-on - Design a Real-World VPC & Deploy an Application on EC2
 
 AWS Hands-On Builders Workshop - AWS Student Builder Group x CloudAdhar<br>
 
