@@ -61,14 +61,14 @@ A `/24` subnet has 256 addresses; AWS reserves 5, so 251 are usable.
 
 1. Console -> **VPC** -> **Your VPCs** -> **Create VPC**
 2. Resources to create: **VPC only**
-3. Name tag: `cloud-pioneers-vpc`
+3. Name tag: `aws-vpc-hands-on`
 4. IPv4 CIDR: `10.0.0.0/16`
 5. **Create VPC**
 6. Select the VPC -> **Actions -> Edit VPC settings** -> tick **Enable DNS hostnames** -> **Save**
 
 ## Step 2 - Create the Subnets
 
-1. **Subnets** -> **Create subnet** -> VPC ID: `cloud-pioneers-vpc`
+1. **Subnets** -> **Create subnet** -> VPC ID: `aws-vpc-hands-on`
 2. Add all 4 subnets (use **Add new subnet** for each):
 
 | Subnet name | Availability Zone | IPv4 subnet CIDR |
@@ -92,7 +92,7 @@ Do **not** do this for the private subnets.
 ## Step 4 - Create and Attach the Internet Gateway
 
 1. **Internet gateways** -> **Create internet gateway**
-2. Name tag: `cloud-pioneers-igw` -> **Create**
+2. Name tag: `caws-vpc-hands-on-igw` -> **Create**
 3. **Actions -> Attach to VPC** -> `cloud-pioneers-vpc` -> **Attach internet gateway**
 
 ## Step 5 - Create the NAT Gateway
@@ -100,7 +100,7 @@ Do **not** do this for the private subnets.
 > NAT Gateway is **not free** (charged per hour + per GB, plus its Elastic IP). Delete it at the end (Step 12).
 
 1. **NAT gateways** -> **Create NAT gateway**
-2. Name: `cloud-pioneers-nat`
+2. Name: `caws-vpc-hands-on-nat`
 3. Subnet: **`public-subnet-a`** (a NAT Gateway must be in a public subnet)
 4. Connectivity type: **Public**
 5. Click **Allocate Elastic IP**
@@ -111,15 +111,15 @@ Do **not** do this for the private subnets.
 ### Public route table
 
 1. **Route tables** -> **Create route table**
-2. Name: `public-rt` - VPC: `cloud-pioneers-vpc` -> **Create**
-3. **Routes** tab -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **Internet Gateway** -> `cloud-pioneers-igw` -> **Save**
+2. Name: `public-rt` - VPC: `aws-vpc-hands-on-vpc` -> **Create**
+3. **Routes** tab -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **Internet Gateway** -> `aws-vpc-hands-on-igw` -> **Save**
 4. **Subnet associations** tab -> **Edit subnet associations** -> tick `public-subnet-a` and `public-subnet-b` -> **Save**
 
 ### Private route table
 
 1. **Route tables** -> **Create route table**
-2. Name: `private-rt` - VPC: `cloud-pioneers-vpc` -> **Create**
-3. **Routes** tab -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **NAT Gateway** -> `cloud-pioneers-nat` -> **Save**
+2. Name: `private-rt` - VPC: `aws-vpc-hands-on` -> **Create**
+3. **Routes** tab -> **Edit routes** -> **Add route**: Destination `0.0.0.0/0` -> Target **NAT Gateway** -> `aws-vpc-hands-on-nat` -> **Save**
 4. **Subnet associations** tab -> **Edit subnet associations** -> tick `private-subnet-a` and `private-subnet-b` -> **Save**
 
 | Route table | Routes | Subnets |
