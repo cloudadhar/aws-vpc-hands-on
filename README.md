@@ -15,7 +15,7 @@ Build a two-AZ VPC with public and private subnets, an Internet Gateway and a NA
 
 | Resource | Name | CIDR | AZ |
 |---|---|---|---|
-| VPC | `cloud-pioneers-vpc` | `10.0.0.0/16` | - |
+| VPC | `aws-vpc-hands-on` | `10.0.0.0/16` | - |
 | Public subnet | `public-subnet-a` | `10.0.1.0/24` | ap-south-1a |
 | Public subnet | `public-subnet-b` | `10.0.2.0/24` | ap-south-1b |
 | Private subnet | `private-subnet-a` | `10.0.11.0/24` | ap-south-1a |
